@@ -49,3 +49,4 @@ CLAUDE.local.md
 .env
 logs/
 *.log
+docs/capstone-roadmap.md
