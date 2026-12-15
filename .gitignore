@@ -47,6 +47,10 @@ CLAUDE.local.md
 !.agents/skills/AGENTS.md
 
 .env
+.env.*
+!.env.example
 logs/
 *.log
+
 docs/capstone-roadmap.md
+docs/design-briefs.md
