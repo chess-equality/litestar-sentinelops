@@ -1,3 +1,12 @@
+"""Default main app entry point.
+
+To run:
+
+`litestar --app app:app run --reload`
+or
+`litestar --app-dir src run --reload`
+"""
+
 from litestar import Litestar, get
 
 
