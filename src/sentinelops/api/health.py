@@ -4,7 +4,7 @@ import msgspec
 from litestar import get
 from litestar.datastructures import State
 
-from litestar_sentinelops.config import Settings
+from sentinelops.config import Settings
 
 
 class HealthResponse(msgspec.Struct, frozen=True, kw_only=True):
