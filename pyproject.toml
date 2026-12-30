@@ -37,7 +37,7 @@ select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "PT", "RUF", "PERF", "C4"]
 
 [tool.ty.environment]
 python-version = "3.15"
-root = ["./src"]
+root = ["./src", "./tests"]
 
 [tool.ty.terminal]
 error-on-warning = true
