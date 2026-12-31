@@ -2,9 +2,11 @@
 
 What makes these *unit* tests:
 - Zero HTTP, zero ASGI lifespan, zero filesystem `.env` reads (`_env_file=None`).
-- Every test isolates process environment variables via pytest's built-in
-  `monkeypatch` fixture, which automatically restores `os.environ` when each
-  test finishes (even if an assertion fails).
+- Intentionally uses NONE of `tests/conftest.py`'s fixtures (`test_settings`,
+  `test_app`, `test_client`) because this module tests `Settings(...)`
+  construction, env parsing, and validation from scratch.
+- Tests touching env vars isolate `os.environ` via pytest's built-in
+  `monkeypatch` fixture, which restores changes automatically after each test.
 """
 
 from typing import Any
@@ -27,14 +29,35 @@ _MANAGED_ENV_VARS = (
 
 
 def _clear_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Remove all SentinelOps-related env vars for the duration of a test."""
+    """Remove all SentinelOps-related env vars for the duration of a test.
+
+    Uses:
+    - Built-in pytest `monkeypatch` fixture (passed by the caller test).
+
+    Exercises:
+    - Test isolation across `_MANAGED_ENV_VARS` (no production code directly).
+
+    Used by:
+    - `tests/unit/test_config.py::test_settings_defaults_when_env_unset`
+    - `tests/unit/test_config.py::test_settings_env_overrides_and_secret_masking`
+    - `tests/unit/test_config.py::test_load_settings_caches_singleton`
+    """
     for key in _MANAGED_ENV_VARS:
         # `raising=False` avoids `KeyError` when a variable is already absent.
         monkeypatch.delenv(key, raising=False)
 
 
 def test_settings_defaults_when_env_unset(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verify default field values when `SENTINELOPS_*` and `GOOGLE_API_KEY` are unset."""
+    """Verify default field values when `SENTINELOPS_*` and `GOOGLE_API_KEY` are unset.
+
+    Uses:
+    - Built-in pytest `monkeypatch` fixture.
+    - Local helper `_clear_settings_env`.
+    - Bypasses `conftest.py::test_settings` to verify raw default construction.
+
+    Exercises:
+    - `sentinelops.config.Settings` default field values and `Environment.DEVELOPMENT`.
+    """
     # Two-layer isolation: clear process env AND skip any local `.env` file on disk.
     _clear_settings_env(monkeypatch)
     settings = Settings(_env_file=None)
@@ -50,7 +73,18 @@ def test_settings_defaults_when_env_unset(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 def test_settings_env_overrides_and_secret_masking(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verify env overrides parse cleanly and `SecretStr` masks `GOOGLE_API_KEY` output."""
+    """Verify env overrides parse cleanly and `SecretStr` masks `GOOGLE_API_KEY` output.
+
+    Uses:
+    - Built-in pytest `monkeypatch` fixture (`setenv` / `delenv`).
+    - Local helper `_clear_settings_env`.
+    - Bypasses `conftest.py::test_settings` to load custom env overrides directly.
+
+    Exercises:
+    - `sentinelops.config.Settings` env-prefix coercion (`SENTINELOPS_*`).
+    - `AliasChoices` lookup (`GOOGLE_API_KEY` and `SENTINELOPS_GOOGLE_API_KEY`).
+    - `pydantic.SecretStr` masking across `str()`, `repr()`, and `model_dump()`.
+    """
     _clear_settings_env(monkeypatch)
 
     # Environment variables are always strings; Pydantic coerces `"60"` -> `60`
@@ -104,7 +138,16 @@ def test_settings_rejects_invalid_values(
     invalid_kwargs: dict[str, Any],
     expected_field: str,
 ) -> None:
-    """Verify invalid field values fail fast with a `ValidationError` on that field."""
+    """Verify invalid field values fail fast with a `ValidationError` on that field.
+
+    Uses:
+    - `@pytest.mark.parametrize` (runs 6 independent named sub-cases).
+    - No `conftest.py` fixtures or `monkeypatch` (passes invalid kwargs directly).
+
+    Exercises:
+    - `sentinelops.config.Settings` validation (`gt=0`, `min_length=1`, `Environment`,
+      and `LogLevel` literal constraints).
+    """
     with pytest.raises(ValidationError) as exc_info:
         Settings(_env_file=None, **invalid_kwargs)
 
@@ -114,7 +157,14 @@ def test_settings_rejects_invalid_values(
 
 
 def test_settings_is_immutable() -> None:
-    """Verify mutating an attribute on a frozen `Settings` instance raises `ValidationError`."""
+    """Verify mutating an attribute on a frozen `Settings` instance raises `ValidationError`.
+
+    Uses:
+    - No fixtures (creates a fresh `Settings(_env_file=None)` instance inline).
+
+    Exercises:
+    - `sentinelops.config.Settings` `model_config["frozen"] = True` runtime guard.
+    """
     settings = Settings(_env_file=None)
 
     # `setattr` tests Pydantic's runtime `frozen=True` guard without tripping `ty`
@@ -124,7 +174,16 @@ def test_settings_is_immutable() -> None:
 
 
 def test_load_settings_caches_singleton(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verify `@lru_cache(maxsize=1)` returns the same `Settings` instance across calls."""
+    """Verify `@lru_cache(maxsize=1)` returns the same `Settings` instance across calls.
+
+    Uses:
+    - Built-in pytest `monkeypatch` fixture.
+    - Local helper `_clear_settings_env`.
+    - Bypasses `conftest.py::test_settings` to test the cached default factory itself.
+
+    Exercises:
+    - `sentinelops.config.load_settings` (`@lru_cache(maxsize=1)` object identity).
+    """
     _clear_settings_env(monkeypatch)
     load_settings.cache_clear()
     try:
