@@ -51,6 +51,3 @@ CLAUDE.local.md
 !.env.example
 logs/
 *.log
-
-docs/capstone-roadmap.md
-docs/design-briefs.md
